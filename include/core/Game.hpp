@@ -13,11 +13,16 @@ private:
     std::shared_ptr<const IRule> rule;
 
 public:
-    Game(const Grid& initialGrid, std::shared_ptr<const IRule> rule);
+    Game(
+        const Grid& initialGrid,
+        std::shared_ptr<const IRule> rule
+    );
 
     const Grid& getGrid() const noexcept;
 
-    bool nextGeneration();
+    Grid& getGrid() noexcept;
+
+    bool nextGeneration(bool parallel = false);
 };
 
 #endif

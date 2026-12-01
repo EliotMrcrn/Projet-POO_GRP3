@@ -2,6 +2,10 @@
 
 #include <stdexcept>
 #include <utility>
+#include <vector>
+#include <future>
+#include <thread>
+#include <algorithm>
 
 Game::Game(
     const Grid& initialGrid,
@@ -21,39 +25,134 @@ const Grid& Game::getGrid() const noexcept {
     return grid;
 }
 
-bool Game::nextGeneration() {
+Grid& Game::getGrid() noexcept {
+    return grid;
+}
 
-    // Création d'une nouvelle grille.
-    Grid nextGrid(grid.getRows(), grid.getCols());
+bool Game::nextGeneration(bool parallel) {
 
-    for (std::size_t row = 0; row < grid.getRows(); ++row) {
+    const std::size_t rows = grid.getRows();
+    const std::size_t cols = grid.getCols();
 
-        for (std::size_t col = 0; col < grid.getCols(); ++col) {
+    Grid nextGrid(rows, cols);
 
-            const Cell& currentCell = grid.at(row, col);
+    nextGrid.setToroidal(grid.isToroidal());
 
-            int neighbors =
-                grid.countAliveNeighbors(row, col);
+    // Tableau temporaire des états futurs.
+    std::vector<std::vector<int>> nextStates(
+        rows,
+        std::vector<int>(cols, 0)
+    );
 
-            AliveState aliveState;
-            DeadState deadState;
+    auto computeRows = [&](std::size_t start,
+                           std::size_t end) {
 
-            const CellState& currentState =
-                currentCell.isAlive()
-                ? static_cast<const CellState&>(aliveState)
-                : static_cast<const CellState&>(deadState);
+        for (std::size_t row = start;
+             row < end;
+             ++row) {
 
-            bool nextState =
-                rule->computeNextState(currentState, neighbors);
+            for (std::size_t col = 0;
+                 col < cols;
+                 ++col) {
 
-            nextGrid.at(row, col).setAlive(nextState);
+                const Cell& cell = grid.at(row, col);
+
+                if (cell.isObstacle()) {
+                    nextStates[row][col] = 0;
+                    continue;
+                }
+
+                AliveState aliveState;
+                DeadState deadState;
+
+                const CellState& currentState =
+                    cell.isAlive()
+                    ? static_cast<const CellState&>(aliveState)
+                    : static_cast<const CellState&>(deadState);
+
+                int neighbors =
+                    grid.countAliveNeighbors(row, col);
+
+                bool nextState =
+                    rule->computeNextState(
+                        currentState,
+                        neighbors
+                    );
+
+                nextStates[row][col] = nextState ? 1 : 0;
+            }
+        }
+    };
+
+    if (parallel && rows > 1) {
+
+        unsigned int hardwareThreads =
+            std::thread::hardware_concurrency();
+
+        if (hardwareThreads == 0) {
+            hardwareThreads = 2;
+        }
+
+        std::size_t threadCount =
+            std::min<std::size_t>(
+                hardwareThreads,
+                rows
+            );
+
+        std::size_t rowsPerThread =
+            rows / threadCount;
+
+        std::vector<std::future<void>> tasks;
+
+        for (std::size_t i = 0;
+             i < threadCount;
+             ++i) {
+
+            std::size_t start =
+                i * rowsPerThread;
+
+            std::size_t end =
+                (i == threadCount - 1)
+                ? rows
+                : start + rowsPerThread;
+
+            tasks.push_back(
+                std::async(
+                    std::launch::async,
+                    computeRows,
+                    start,
+                    end
+                )
+            );
+        }
+
+        for (auto& task : tasks) {
+            task.get();
         }
     }
 
-    // Vérifier si la grille a changé.
+    else {
+        computeRows(0, rows);
+    }
+
+    // Construire la nouvelle grille.
+    for (std::size_t row = 0; row < rows; ++row) {
+        for (std::size_t col = 0; col < cols; ++col) {
+
+            if (grid.at(row, col).isObstacle()) {
+                nextGrid.at(row, col).setObstacle(true);
+            }
+
+            else {
+                nextGrid.at(row, col).setAlive(
+                    nextStates[row][col] == 1
+                );
+            }
+        }
+    }
+
     bool changed = !(grid == nextGrid);
 
-    // Remplacer l'ancienne grille par la nouvelle.
     grid = std::move(nextGrid);
 
     return changed;

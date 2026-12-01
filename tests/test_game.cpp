@@ -2,203 +2,135 @@
 #include "rules/LifeRule.hpp"
 
 #include <iostream>
-#include <fstream>
 #include <memory>
-#include <filesystem>
-#include <string>
-#include <stdexcept>
 
-namespace fs = std::filesystem;
+// Test 1 : vérifier le fonctionnement du Blinker.
+bool testBlinker() {
+    Grid grid(5, 5);
 
-// Lire la grille depuis un fichier.
-Grid loadGrid(const std::string& filename) {
+    grid.at(2, 1).setAlive(true);
+    grid.at(2, 2).setAlive(true);
+    grid.at(2, 3).setAlive(true);
 
-    std::ifstream file(filename);
+    auto rule = std::make_shared<LifeRule>();
+    Game game(grid, rule);
 
-    if (!file.is_open()) {
-        throw std::runtime_error(
-            "Impossible d'ouvrir le fichier : " + filename
-        );
-    }
+    game.nextGeneration();
 
-    std::size_t rows;
-    std::size_t cols;
-
-    if (!(file >> rows >> cols)) {
-        throw std::runtime_error(
-            "Dimensions invalides dans le fichier."
-        );
-    }
-
-    if (rows == 0 || cols == 0) {
-        throw std::runtime_error(
-            "Les dimensions doivent etre positives."
-        );
-    }
-
-    Grid grid(rows, cols);
-
-    for (std::size_t i = 0; i < rows; ++i) {
-
-        for (std::size_t j = 0; j < cols; ++j) {
-
-            int value;
-
-            if (!(file >> value) || (value != 0 && value != 1)) {
-                throw std::runtime_error(
-                    "Contenu invalide dans le fichier de grille."
-                );
-            }
-
-            grid.at(i, j).setAlive(value == 1);
-        }
-    }
-
-    return grid;
+    return
+        !game.getGrid().at(2, 1).isAlive() &&
+        game.getGrid().at(1, 2).isAlive() &&
+        game.getGrid().at(2, 2).isAlive() &&
+        game.getGrid().at(3, 2).isAlive() &&
+        !game.getGrid().at(2, 3).isAlive();
 }
 
-// Afficher la grille dans la console.
-void displayGrid(const Grid& grid) {
+// Test 2 : vérifier qu'une grille vide reste stable.
+bool testStableGrid() {
+    Grid grid(5, 5);
 
-    for (std::size_t i = 0; i < grid.getRows(); ++i) {
+    auto rule = std::make_shared<LifeRule>();
+    Game game(grid, rule);
 
-        for (std::size_t j = 0; j < grid.getCols(); ++j) {
+    bool changed = game.nextGeneration();
 
-            std::cout
-                << (grid.at(i, j).isAlive() ? "1 " : "0 ");
-        }
-
-        std::cout << '\n';
-    }
+    return !changed;
 }
 
-// Enregistrer une génération dans un fichier.
-void saveGeneration(
-    const Grid& grid,
-    const fs::path& outputDirectory,
-    int generation
-) {
+// Test 3 : vérifier le fonctionnement d'une grille torique.
+bool testToroidalGrid() {
+    Grid grid(3, 3);
 
-    fs::path filename =
-        outputDirectory / ("generation_" +
-        std::to_string(generation) + ".txt");
+    grid.setToroidal(true);
 
-    std::ofstream file(filename);
+    grid.at(0, 0).setAlive(true);
+    grid.at(0, 1).setAlive(true);
+    grid.at(0, 2).setAlive(true);
 
-    if (!file.is_open()) {
-        throw std::runtime_error(
-            "Impossible de creer le fichier de sortie."
-        );
-    }
+    int neighbors = grid.countAliveNeighbors(2, 1);
 
-    file << grid.getRows() << " " << grid.getCols() << '\n';
-
-    for (std::size_t i = 0; i < grid.getRows(); ++i) {
-
-        for (std::size_t j = 0; j < grid.getCols(); ++j) {
-
-            file << (grid.at(i, j).isAlive() ? 1 : 0) << " ";
-        }
-
-        file << '\n';
-    }
+    return neighbors == 3;
 }
 
-int main(int argc, char* argv[]) {
+// Test 4 : vérifier qu'un obstacle reste présent après une génération.
+bool testObstacle() {
+    Grid grid(5, 5);
 
-    try {
+    grid.at(2, 2).setObstacle(true);
 
-        // Fichier d'entrée par défaut.
-        std::string inputFile = "data/grille.txt";
+    auto rule = std::make_shared<LifeRule>();
+    Game game(grid, rule);
 
-        // Nombre maximal de générations.
-        int maxGenerations = 100;
+    game.nextGeneration();
 
-        // Possibilité de choisir le fichier et le nombre
-        // de générations depuis la ligne de commande.
-        if (argc >= 2) {
-            inputFile = argv[1];
-        }
+    return
+        game.getGrid().at(2, 2).isObstacle() &&
+        !game.getGrid().at(2, 2).isAlive();
+}
 
-        if (argc >= 3) {
+// Test 5 : comparer l'exécution séquentielle et parallèle.
+bool testParallelGeneration() {
+    Grid grid(10, 10);
 
-            maxGenerations = std::stoi(argv[2]);
+    grid.at(4, 3).setAlive(true);
+    grid.at(4, 4).setAlive(true);
+    grid.at(4, 5).setAlive(true);
 
-            if (maxGenerations < 0) {
-                throw std::invalid_argument(
-                    "Le nombre de generations doit etre positif."
-                );
-            }
-        }
+    auto rule = std::make_shared<LifeRule>();
 
-        // Charger la grille.
-        Grid initialGrid = loadGrid(inputFile);
+    Game sequentialGame(grid, rule);
+    Game parallelGame(grid, rule);
 
-        // Créer la règle du jeu.
-        auto rule = std::make_shared<LifeRule>();
+    sequentialGame.nextGeneration(false);
+    parallelGame.nextGeneration(true);
 
-        // Créer le jeu.
-        Game game(initialGrid, rule);
+    return sequentialGame.getGrid() == parallelGame.getGrid();
+}
 
-        // Créer le dossier de sortie.
-        fs::path outputDirectory =
-            fs::path(inputFile + "_out");
+// Programme principal des tests.
+int main() {
+    int passed = 0;
+    int total = 5;
 
-        fs::create_directories(outputDirectory);
+    std::cout << "===== TESTS DU JEU DE LA VIE =====\n\n";
 
-        std::cout << "===== JEU DE LA VIE =====\n";
-
-        std::cout << "\nGeneration 0\n";
-
-        displayGrid(game.getGrid());
-
-        saveGeneration(
-            game.getGrid(),
-            outputDirectory,
-            0
-        );
-
-        // Simulation.
-        for (int generation = 1;
-             generation <= maxGenerations;
-             ++generation) {
-
-            bool changed = game.nextGeneration();
-
-            std::cout << "\nGeneration "
-                      << generation << "\n";
-
-            displayGrid(game.getGrid());
-
-            saveGeneration(
-                game.getGrid(),
-                outputDirectory,
-                generation
-            );
-
-            if (!changed) {
-
-                std::cout << "\nLa grille est stable.\n";
-
-                break;
-            }
-        }
-
-        std::cout << "\nSimulation terminee.\n";
-
-        std::cout << "Resultats enregistres dans : "
-                  << outputDirectory.string()
-                  << '\n';
-
-    }
-    catch (const std::exception& exception) {
-
-        std::cerr << "\nERREUR : "
-                  << exception.what()
-                  << '\n';
-
-        return 1;
+    if (testBlinker()) {
+        std::cout << "[OK] Test Blinker\n";
+        passed++;
+    } else {
+        std::cout << "[ECHEC] Test Blinker\n";
     }
 
-    return 0;
+    if (testStableGrid()) {
+        std::cout << "[OK] Test grille stable\n";
+        passed++;
+    } else {
+        std::cout << "[ECHEC] Test grille stable\n";
+    }
+
+    if (testToroidalGrid()) {
+        std::cout << "[OK] Test grille torique\n";
+        passed++;
+    } else {
+        std::cout << "[ECHEC] Test grille torique\n";
+    }
+
+    if (testObstacle()) {
+        std::cout << "[OK] Test obstacle\n";
+        passed++;
+    } else {
+        std::cout << "[ECHEC] Test obstacle\n";
+    }
+
+    if (testParallelGeneration()) {
+        std::cout << "[OK] Test execution parallele\n";
+        passed++;
+    } else {
+        std::cout << "[ECHEC] Test execution parallele\n";
+    }
+
+    std::cout << "\n===== RESULTATS =====\n";
+    std::cout << passed << "/" << total << " tests reussis.\n";
+
+    return (passed == total) ? 0 : 1;
 }

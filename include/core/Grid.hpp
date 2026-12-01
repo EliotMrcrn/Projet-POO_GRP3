@@ -11,6 +11,8 @@ private:
     std::size_t rows;
     std::size_t cols;
 
+    bool toroidal;
+
     std::vector<std::vector<Cell>> cells;
 
 public:
@@ -24,7 +26,16 @@ public:
 
     const Cell& at(std::size_t row, std::size_t col) const;
 
-    int countAliveNeighbors(std::size_t row, std::size_t col) const;
+    int countAliveNeighbors(
+        std::size_t row,
+        std::size_t col
+    ) const;
+
+    void setToroidal(bool enabled);
+
+    bool isToroidal() const noexcept;
+
+    void clear();
 
     bool operator==(const Grid& other) const;
 };
