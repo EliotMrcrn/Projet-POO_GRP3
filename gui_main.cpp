@@ -280,17 +280,41 @@ int main() {
 
         // Dimensions de la fenêtre.
 
-        const float cellSize = 10.0f;
+       // Dimensions maximales de la fenêtre.
 
-        unsigned int width =
-            static_cast<unsigned int>(
-                grid.getCols() * cellSize
-            );
+const float maxWindowWidth = 1200.0f;
+const float maxWindowHeight = 800.0f;
 
-        unsigned int height =
-            static_cast<unsigned int>(
-                grid.getRows() * cellSize
-            );
+// Taille maximale souhaitée pour une cellule.
+
+const float maxCellSize = 10.0f;
+
+// Calcul automatique de la taille des cellules
+// pour adapter la grille à la fenêtre.
+
+float cellSize = std::min(
+    maxCellSize,
+    std::min(
+        maxWindowWidth / static_cast<float>(grid.getCols()),
+        maxWindowHeight / static_cast<float>(grid.getRows())
+    )
+);
+
+// Éviter que les cellules deviennent trop petites.
+
+cellSize = std::max(2.0f, cellSize);
+
+// Dimensions réelles de la fenêtre.
+
+unsigned int width =
+    static_cast<unsigned int>(
+        grid.getCols() * cellSize
+    );
+
+unsigned int height =
+    static_cast<unsigned int>(
+        grid.getRows() * cellSize
+    );
 
         // Création de la fenêtre SFML 3.
 
