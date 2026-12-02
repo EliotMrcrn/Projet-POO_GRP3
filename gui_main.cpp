@@ -10,6 +10,11 @@
 #include <cstdlib>
 #include <ctime>
 #include <algorithm>
+#include <optional>
+
+// =====================================================
+// CHARGEMENT DE LA GRILLE
+// =====================================================
 
 Grid loadGrid(const std::string& filename) {
 
@@ -36,6 +41,7 @@ Grid loadGrid(const std::string& filename) {
     Grid grid(rows, cols);
 
     for (std::size_t row = 0; row < rows; ++row) {
+
         for (std::size_t col = 0; col < cols; ++col) {
 
             int value;
@@ -55,6 +61,10 @@ Grid loadGrid(const std::string& filename) {
     return grid;
 }
 
+// =====================================================
+// MOTIF : BLINKER
+// =====================================================
+
 void placeBlinker(Grid& grid) {
 
     grid.clear();
@@ -70,6 +80,10 @@ void placeBlinker(Grid& grid) {
     }
 }
 
+// =====================================================
+// MOTIF : GLIDER
+// =====================================================
+
 void placeGlider(Grid& grid) {
 
     grid.clear();
@@ -81,7 +95,6 @@ void placeGlider(Grid& grid) {
         col + 2 < grid.getCols()) {
 
         grid.at(row, col + 1).setAlive(true);
-
         grid.at(row + 1, col + 2).setAlive(true);
 
         grid.at(row + 2, col).setAlive(true);
@@ -89,6 +102,10 @@ void placeGlider(Grid& grid) {
         grid.at(row + 2, col + 2).setAlive(true);
     }
 }
+
+// =====================================================
+// MOTIF : TOAD
+// =====================================================
 
 void placeToad(Grid& grid) {
 
@@ -109,6 +126,10 @@ void placeToad(Grid& grid) {
         grid.at(row + 1, col + 2).setAlive(true);
     }
 }
+
+// =====================================================
+// GENERATION ALEATOIRE
+// =====================================================
 
 void randomizeGrid(Grid& grid) {
 
@@ -131,6 +152,10 @@ void randomizeGrid(Grid& grid) {
         }
     }
 }
+
+// =====================================================
+// AFFICHAGE GRAPHIQUE
+// =====================================================
 
 void renderGrid(
     sf::RenderWindow& window,
@@ -171,8 +196,10 @@ void renderGrid(
             }
 
             cell.setPosition(
-                static_cast<float>(col) * cellSize,
-                static_cast<float>(row) * cellSize
+                sf::Vector2f(
+                    static_cast<float>(col) * cellSize,
+                    static_cast<float>(row) * cellSize
+                )
             );
 
             window.draw(cell);
@@ -182,6 +209,57 @@ void renderGrid(
     window.display();
 }
 
+// =====================================================
+// GESTION DES CLICS DE SOURIS
+// =====================================================
+
+void handleMouseClick(
+    Game& game,
+    const sf::Event::MouseButtonPressed& mouseEvent,
+    float cellSize
+) {
+
+    int col = static_cast<int>(
+        mouseEvent.position.x / cellSize
+    );
+
+    int row = static_cast<int>(
+        mouseEvent.position.y / cellSize
+    );
+
+    if (row < 0 || col < 0 ||
+        row >= static_cast<int>(game.getGrid().getRows()) ||
+        col >= static_cast<int>(game.getGrid().getCols())) {
+
+        return;
+    }
+
+    Cell& cell = game.getGrid().at(
+        static_cast<std::size_t>(row),
+        static_cast<std::size_t>(col)
+    );
+
+    // Clic gauche : activer ou désactiver une cellule.
+
+    if (mouseEvent.button == sf::Mouse::Button::Left) {
+
+        if (!cell.isObstacle()) {
+            cell.setAlive(!cell.isAlive());
+        }
+    }
+
+    // Clic droit : ajouter ou retirer un obstacle.
+
+    else if (mouseEvent.button == sf::Mouse::Button::Right) {
+
+        cell.setObstacle(!cell.isObstacle());
+    }
+}
+
+// =====================================================
+// PROGRAMME PRINCIPAL
+// =====================================================
+
 int main() {
 
     try {
@@ -190,11 +268,17 @@ int main() {
             static_cast<unsigned int>(std::time(nullptr))
         );
 
+        // Chargement de la grille initiale.
+
         Grid grid = loadGrid("data/grille.txt");
+
+        // Création de la règle du Jeu de la Vie.
 
         auto rule = std::make_shared<LifeRule>();
 
         Game game(grid, rule);
+
+        // Dimensions de la fenêtre.
 
         const float cellSize = 10.0f;
 
@@ -208,8 +292,10 @@ int main() {
                 grid.getRows() * cellSize
             );
 
+        // Création de la fenêtre SFML 3.
+
         sf::RenderWindow window(
-            sf::VideoMode(width, height),
+            sf::VideoMode(sf::Vector2u(width, height)),
             "Jeu de la vie - Conway"
         );
 
@@ -217,142 +303,148 @@ int main() {
 
         sf::Clock clock;
 
+        // Paramètres de simulation.
+
         float delay = 0.5f;
 
         bool paused = false;
         bool parallel = false;
-        bool obstacleMode = false;
+
+        // =================================================
+        // BOUCLE PRINCIPALE
+        // =================================================
 
         while (window.isOpen()) {
 
-            sf::Event event;
+            // ---------------------------------------------
+            // GESTION DES EVENEMENTS
+            // ---------------------------------------------
 
-            while (window.pollEvent(event)) {
+            while (const std::optional event = window.pollEvent()) {
 
-                if (event.type == sf::Event::Closed) {
+                // Fermeture de la fenêtre.
+
+                if (event->is<sf::Event::Closed>()) {
+
                     window.close();
                 }
 
-                if (event.type == sf::Event::KeyPressed) {
+                // -----------------------------------------
+                // EVENEMENTS CLAVIER
+                // -----------------------------------------
 
-                    switch (event.key.code) {
+                if (const auto* keyEvent =
+                    event->getIf<sf::Event::KeyPressed>()) {
 
-                        case sf::Keyboard::Space:
+                    switch (keyEvent->code) {
+
+                        // Espace : pause / reprise.
+
+                        case sf::Keyboard::Key::Space:
+
                             paused = !paused;
                             break;
 
-                        case sf::Keyboard::Add:
-                        case sf::Keyboard::Equal:
+                        // + : accélérer.
+
+                        case sf::Keyboard::Key::Add:
+                        case sf::Keyboard::Key::Equal:
+
                             delay = std::max(
                                 0.05f,
                                 delay - 0.05f
                             );
+
                             break;
 
-                        case sf::Keyboard::Subtract:
+                        // - : ralentir.
+
+                        case sf::Keyboard::Key::Subtract:
+                        case sf::Keyboard::Key::Hyphen:
+
                             delay = std::min(
                                 2.0f,
                                 delay + 0.05f
                             );
+
                             break;
 
-                        case sf::Keyboard::Num1:
+                        // 1 : motif Blinker.
+
+                        case sf::Keyboard::Key::Num1:
+
                             placeBlinker(game.getGrid());
                             break;
 
-                        case sf::Keyboard::Num2:
+                        // 2 : motif Glider.
+
+                        case sf::Keyboard::Key::Num2:
+
                             placeGlider(game.getGrid());
                             break;
 
-                        case sf::Keyboard::Num3:
+                        // 3 : motif Toad.
+
+                        case sf::Keyboard::Key::Num3:
+
                             placeToad(game.getGrid());
                             break;
 
-                        case sf::Keyboard::R:
+                        // R : grille aléatoire.
+
+                        case sf::Keyboard::Key::R:
+
                             randomizeGrid(game.getGrid());
                             break;
 
-                        case sf::Keyboard::C:
+                        // C : vider la grille.
+
+                        case sf::Keyboard::Key::C:
+
                             game.getGrid().clear();
                             break;
 
-                        case sf::Keyboard::T:
+                        // T : activer / désactiver le mode torique.
+
+                        case sf::Keyboard::Key::T:
+
                             game.getGrid().setToroidal(
                                 !game.getGrid().isToroidal()
                             );
+
                             break;
 
-                        case sf::Keyboard::O:
-                            obstacleMode = !obstacleMode;
-                            break;
+                        // P : activer / désactiver le parallélisme.
 
-                        case sf::Keyboard::P:
+                        case sf::Keyboard::Key::P:
+
                             parallel = !parallel;
                             break;
 
                         default:
+
                             break;
                     }
                 }
 
-                // Clic gauche : cellule vivante ou morte.
-                if (event.type == sf::Event::MouseButtonPressed &&
-                    event.mouseButton.button ==
-                    sf::Mouse::Left) {
+                // -----------------------------------------
+                // EVENEMENTS SOURIS
+                // -----------------------------------------
 
-                    int col =
-                        event.mouseButton.x / cellSize;
+                if (const auto* mouseEvent =
+                    event->getIf<sf::Event::MouseButtonPressed>()) {
 
-                    int row =
-                        event.mouseButton.y / cellSize;
-
-                    if (row >= 0 &&
-                        col >= 0 &&
-                        row < static_cast<int>(
-                            game.getGrid().getRows()
-                        ) &&
-                        col < static_cast<int>(
-                            game.getGrid().getCols()
-                        )) {
-
-                        Cell& cell =
-                            game.getGrid().at(row, col);
-
-                        if (!cell.isObstacle()) {
-                            cell.setAlive(!cell.isAlive());
-                        }
-                    }
-                }
-
-                // Clic droit : obstacle.
-                if (event.type == sf::Event::MouseButtonPressed &&
-                    event.mouseButton.button ==
-                    sf::Mouse::Right) {
-
-                    int col =
-                        event.mouseButton.x / cellSize;
-
-                    int row =
-                        event.mouseButton.y / cellSize;
-
-                    if (row >= 0 &&
-                        col >= 0 &&
-                        row < static_cast<int>(
-                            game.getGrid().getRows()
-                        ) &&
-                        col < static_cast<int>(
-                            game.getGrid().getCols()
-                        )) {
-
-                        Cell& cell =
-                            game.getGrid().at(row, col);
-
-                        cell.setObstacle(
-                            !cell.isObstacle()
-                        );
-                    }
+                    handleMouseClick(
+                        game,
+                        *mouseEvent,
+                        cellSize
+                    );
                 }
             }
+
+            // ---------------------------------------------
+            // EVOLUTION DE LA SIMULATION
+            // ---------------------------------------------
 
             if (!paused &&
                 clock.getElapsedTime().asSeconds() >= delay) {
@@ -361,6 +453,10 @@ int main() {
 
                 clock.restart();
             }
+
+            // ---------------------------------------------
+            // AFFICHAGE
+            // ---------------------------------------------
 
             renderGrid(
                 window,
