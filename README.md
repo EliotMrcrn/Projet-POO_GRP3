@@ -7,8 +7,11 @@ Il s'agit d'un jeu sans joueur : son évolution dépend uniquement de son état 
 Le monde est représenté par une grille bidimensionnelle composée de cellules. Chaque cellule possède deux états possibles :
 - Vivante : représentée par 1.
 - Morte : représentée par 0.
+
 À chaque génération, les cellules évoluent simultanément en fonction de leur état actuel et du nombre de cellules vivantes parmi leurs huit voisines.
+
 Objectifs du projet
+
 Ce projet a pour objectifs de :
 - Mettre en pratique les concepts de la programmation orientée objet en C++.
 - Utiliser l'héritage et le polymorphisme.
@@ -20,18 +23,21 @@ Ce projet a pour objectifs de :
 
 
 2. Règles du Jeu de la Vie
+
 Chaque cellule possède huit voisines potentielles : horizontalement, verticalement et diagonalement.
+
 Situation	Résultat
-Une cellule vivante possède moins de 2 voisines vivantes	Elle meurt par isolement.
-Une cellule vivante possède 2 ou 3 voisines vivantes	Elle survit.
-Une cellule vivante possède plus de 3 voisines vivantes	Elle meurt par surpopulation.
-Une cellule morte possède exactement 3 voisines vivantes	Elle devient vivante par reproduction.
-Une cellule morte possède un autre nombre de voisines vivantes	Elle reste morte.
+Une cellule vivante possède moins de 2 voisines vivantes:	Elle meurt par isolement.
+Une cellule vivante possède 2 ou 3 voisines vivantes:	Elle survit.
+Une cellule vivante possède plus de 3 voisines vivantes	:Elle meurt par surpopulation.
+Une cellule morte possède exactement 3 voisines vivantes:	Elle devient vivante par reproduction.
+Une cellule morte possède un autre nombre de voisines vivantes:	Elle reste morte.
 
 Toutes les cellules sont mises à jour simultanément à chaque génération.
 
 
 3. Technologies utilisées
+
 Technologie	Utilisation
 C++17	Langage de programmation
 STL	Conteneurs, mémoire dynamique et algorithmes
@@ -68,7 +74,10 @@ Projet-POO_GRP3/
 ├── data/
 │   └── grille.txt
 ├── docs/
-│   └── UML.md
+│   └── Diagramme de classe
+    └── Diagramme de sequence
+    └── Diagramme d'activité
+
 ├── main.cpp
 ├── gui_main.cpp
 └── README.md
@@ -90,15 +99,20 @@ Dossier src/
 Contient les implémentations des classes déclarées dans include/.
 - CellState.cpp : implémente les états vivant et mort.
 - Game.cpp : calcule les générations et peut répartir le calcul en parallèle.
+
 Dossier tests/
 Contient les tests permettant de vérifier le fonctionnement du moteur de simulation.
+
 Dossier data/
 Contient les fichiers de données utilisés pour initialiser les grilles.
+
 Dossier docs/
 Contient la documentation technique et les diagrammes UML.
+
 Fichiers principaux
 - main.cpp : point d'entrée de la version console.
 - gui_main.cpp : point d'entrée de la version graphique SFML.
+
 5. Concepts de programmation orientée objet
 Encapsulation
 Chaque classe possède ses propres attributs et méthodes. Les données internes sont protégées et accessibles à travers des interfaces publiques.
@@ -135,6 +149,7 @@ Le fichier d'entrée commence par les dimensions de la grille :
 La première ligne représente le nombre de lignes et de colonnes. Les lignes suivantes représentent l'état initial des cellules.
 - 0 : cellule morte.
 - 1 : cellule vivante.
+
 6.3 Sauvegarde des générations
 Les générations sont enregistrées automatiquement dans un dossier de sortie associé au fichier d'entrée.
 
