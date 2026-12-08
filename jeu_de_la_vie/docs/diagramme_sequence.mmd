@@ -1,0 +1,71 @@
+sequenceDiagram
+    autonumber
+    actor U as Utilisateur
+    participant M as main
+    participant A as Application
+    participant L as ChargeurGrille
+    participant G as Jeu
+    participant GR as Grille
+    participant R as RegleVie
+    participant I as GestionnaireEntrees
+    participant P as Motif
+    participant D as AfficheurGrille
+    participant W as Fenetre SFML
+
+    U->>M: lance ./main
+    M->>M: srand(time)
+    M->>A: Application("data/grille.txt")
+
+    Note over A,L: Initialisation
+    A->>L: charger(fichier)
+    L-->>A: Grille initiale
+    A->>R: création de RegleVie
+    A->>G: Jeu(grille, regle)
+    A->>A: calculerTailleCellule(grille)
+    A->>W: création de la fenêtre
+    A->>D: AfficheurGrille(tailleCellule)
+    A->>I: GestionnaireEntrees(jeu, tailleCellule)
+
+    M->>A: lancer()
+
+    Note over A,W: Boucle principale
+    loop tant que la fenêtre est ouverte
+        loop pour chaque événement en attente
+            W-->>A: pollEvent()
+            alt fermeture de la fenêtre
+                A->>W: close()
+            end
+            A->>I: gerer(evenement)
+            alt touche 1, 2, 3 ou R
+                I->>P: appliquer(grille)
+                P->>G: modifie la grille (obtenirGrille)
+            else touche Espace, + , - , C, T ou P
+                I->>I: modifie EtatSimulation ou la grille
+            else clic de souris
+                I->>G: obtenirGrille().obtenirCellule(ligne, colonne)
+                I->>I: allume/éteint la cellule ou bascule l'obstacle
+            end
+        end
+
+        A->>I: obtenirEtat()
+        I-->>A: EtatSimulation
+        opt pas en pause et délai écoulé
+            A->>G: genererSuivante(parallele)
+            Note over G: calcul réparti sur plusieurs threads si parallele
+            loop pour chaque cellule
+                G->>GR: compterVoisinesVivantes(ligne, colonne)
+                GR-->>G: nombre de voisines vivantes
+                G->>R: calculerEtatSuivant(état, voisines)
+                R-->>G: vivante ou morte
+            end
+            G->>G: remplace la grille et compare (modifiee)
+            G-->>A: modifiee
+            A->>A: horlogeSimulation.restart()
+        end
+
+        A->>D: afficher(fenetre, jeu.obtenirGrille())
+        D->>W: clear(), draw() des cellules, display()
+    end
+
+    A-->>M: fin de lancer()
+    M-->>U: fermeture du programme
